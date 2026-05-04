@@ -1,0 +1,35 @@
+# AuraSync Supabase Configuration
+# See: https://supabase.com/docs/guides/cli/config
+
+[project]
+id = "aurasync"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["aurasync://callback"]
+jwt_expiry = 1800
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.email]
+enable_signup = true
+double_confirm_changes = true
+enable_confirmations = false
+
+[auth.external.google]
+enabled = false
+
+[storage]
+enabled = false

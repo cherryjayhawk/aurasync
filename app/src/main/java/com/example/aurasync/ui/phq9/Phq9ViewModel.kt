@@ -1,0 +1,127 @@
+package com.example.aurasync.ui.phq9
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.aurasync.data.model.Phq9Submission
+import com.example.aurasync.data.model.phq9Questions
+import com.example.aurasync.data.repository.Phq9Repository
+import com.example.aurasync.data.repository.StreakRepository
+import com.example.aurasync.notifications.NotificationHelper
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.Calendar
+import javax.inject.Inject
+
+data class Phq9UiState(
+    val responses: Map<Int, Int> = emptyMap(),
+    val isSubmitting: Boolean = false,
+    val submissionSuccess: Boolean = false,
+    val errorMessage: String? = null,
+    val showSuicideAlert: Boolean = false,
+    val isAlreadySubmittedToday: Boolean = false
+) {
+    val isComplete: Boolean = responses.size == phq9Questions.size
+    val currentScore: Int = responses.values.sum()
+}
+
+@HiltViewModel
+class Phq9ViewModel @Inject constructor(
+    private val repository: Phq9Repository,
+    private val streakRepository: StreakRepository,
+    private val notificationHelper: NotificationHelper
+) : ViewModel() {
+
+    private val _uiState = MutableStateFlow(Phq9UiState())
+    val uiState: StateFlow<Phq9UiState> = _uiState.asStateFlow()
+
+    init {
+        checkSubmissionStatus()
+    }
+
+    private fun checkSubmissionStatus() {
+        viewModelScope.launch {
+            val latest = repository.getLatestSubmission()
+            if (latest != null) {
+                val today = Calendar.getInstance()
+                val submissionDate = Calendar.getInstance().apply { time = latest.submittedAt }
+                
+                val isSameDay = today.get(Calendar.YEAR) == submissionDate.get(Calendar.YEAR) &&
+                        today.get(Calendar.DAY_OF_YEAR) == submissionDate.get(Calendar.DAY_OF_YEAR)
+                
+                if (isSameDay) {
+                    _uiState.update { it.copy(isAlreadySubmittedToday = true) }
+                }
+            }
+        }
+    }
+
+    fun onResponseChanged(questionId: Int, score: Int) {
+        _uiState.update { currentState ->
+            val newResponses = currentState.responses.toMutableMap()
+            newResponses[questionId] = score
+            currentState.copy(
+                responses = newResponses,
+                showSuicideAlert = questionId == 9 && score > 0
+            )
+        }
+    }
+
+    fun submit() {
+        val state = _uiState.value
+        if (!state.isComplete) {
+            _uiState.update { it.copy(errorMessage = "Tolong jawab semua pertanyaan.") }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
+            
+            val scores = phq9Questions.map { state.responses[it.id] ?: 0 }
+            val submission = Phq9Submission(
+                userId = "user_id_placeholder", // TODO: Get actual user ID
+                scores = scores
+            )
+
+            repository.submitPhq9(submission)
+                .onSuccess {
+                    _uiState.update { it.copy(isSubmitting = false, submissionSuccess = true) }
+                    
+                    // Update streak
+                    streakRepository.incrementStreak()
+                    streakRepository.updateLastAssessmentDate()
+                    
+                    // Show streak milestone notification
+                    viewModelScope.launch {
+                        val streak = streakRepository.getStreakCount().first()
+                        if (streak > 0 && streak % 7 == 0) {
+                            notificationHelper.showStreakMilestone(
+                                "Luar biasa! Anda telah mengisi kuesioner selama $streak hari berturut-turut."
+                            )
+                        }
+                    }
+
+                    // F-PHQ9-02: Suicide Risk Flag
+                    if (submission.hasSuicideRisk) {
+                        viewModelScope.launch {
+                            notificationHelper.showRiskAlert(
+                                "Peringatan Risiko",
+                                "Anda menandai adanya pikiran untuk menyakiti diri sendiri. Silakan hubungi bantuan profesional segera."
+                            )
+                        }
+                    }
+                }
+                .onFailure { error ->
+                    _uiState.update { it.copy(isSubmitting = false, errorMessage = error.message) }
+                }
+        }
+    }
+
+    fun dismissAlert() {
+        _uiState.update { it.copy(showSuicideAlert = false) }
+    }
+}

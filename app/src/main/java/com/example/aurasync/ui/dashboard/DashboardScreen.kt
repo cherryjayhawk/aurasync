@@ -7,28 +7,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.filled.Emergency
-import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.aurasync.data.model.Phq9Submission
-import com.example.aurasync.data.model.Pmq9Submission
-import com.patrykandpatrick.vico.compose.cartesian.CartesianChartHost
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberBottomAxis
-import com.patrykandpatrick.vico.compose.cartesian.axis.rememberStartAxis
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLine
-import com.patrykandpatrick.vico.compose.cartesian.layer.rememberLineCartesianLayer
-import com.patrykandpatrick.vico.compose.cartesian.rememberCartesianChart
-import com.patrykandpatrick.vico.compose.common.fill
-import com.patrykandpatrick.vico.core.cartesian.data.CartesianChartModelProducer
-import com.patrykandpatrick.vico.core.cartesian.data.lineSeries
-import com.patrykandpatrick.vico.core.cartesian.layer.LineCartesianLayer
-import java.util.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,26 +24,21 @@ fun DashboardScreen(
     viewModel: DashboardViewModel,
     onNavigateToPhq9: () -> Unit,
     onNavigateToPmq9: () -> Unit,
-    onNavigateToReports: () -> Unit,
-    onNavigateToSettings: () -> Unit,
+    onNavigateToSleep: () -> Unit,
+    onNavigateToMedicine: () -> Unit,
     onNavigateToHelp: () -> Unit,
     onNavigateToCrisis: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
+    var isRefreshing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("AuraSync Dashboard") },
-                actions = {
-                    TextButton(onClick = onNavigateToReports) {
-                        Text("Laporan")
-                    }
-                    IconButton(onClick = onNavigateToSettings) {
-                        Icon(Icons.Default.Settings, contentDescription = "Pengaturan")
-                    }
-                }
+                title = { Text("AuraSync") }
             )
         },
         floatingActionButton = {
@@ -68,53 +51,54 @@ fun DashboardScreen(
             }
         }
     ) { paddingValues ->
-        Column(
+        PullToRefreshBox(
+            isRefreshing = isRefreshing,
+            onRefresh = {
+                isRefreshing = true
+                coroutineScope.launch {
+                    com.example.aurasync.data.local.SyncWorker.startSync(context)
+                    delay(1500)
+                    isRefreshing = false
+                }
+            },
             modifier = Modifier
                 .fillMaxSize()
                 .padding(paddingValues)
-                .padding(16.dp)
-                .verticalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            StreakCard(streakCount = uiState.streakCount)
-
-            ActionButtons(onNavigateToPhq9, onNavigateToPmq9)
-
-            Card(
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateToHelp() }
+                    .fillMaxSize()
+                    .padding(16.dp)
+                    .verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                Row(
-                    modifier = Modifier.padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Help, contentDescription = null)
-                    Spacer(Modifier.width(16.dp))
-                    Text("Pusat Bantuan & FAQ", style = MaterialTheme.typography.titleMedium)
-                }
-            }
+                StreakCard(streakCount = uiState.streakCount)
 
-            Text(
-                text = "Tren Emosi",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-
-            if (uiState.phq9History.isNotEmpty() || uiState.pmq9History.isNotEmpty()) {
-                MoodTrendChart(
-                    phq9History = uiState.phq9History,
-                    pmq9History = uiState.pmq9History
-                )
-            } else {
                 Text(
-                    text = "Belum ada data visualisasi. Silakan isi kuesioner terlebih dahulu.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.Gray
+                    text = "Kuesioner Pemantauan",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
                 )
-            }
 
-            Spacer(modifier = Modifier.height(32.dp))
+                ActionButtons(onNavigateToPhq9, onNavigateToPmq9, onNavigateToSleep, onNavigateToMedicine)
+
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onNavigateToHelp() }
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Help, contentDescription = null)
+                        Spacer(Modifier.width(16.dp))
+                        Text("Pusat Bantuan & FAQ", style = MaterialTheme.typography.titleMedium)
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(32.dp))
+            }
         }
     }
 }
@@ -137,56 +121,40 @@ fun StreakCard(streakCount: Int) {
 }
 
 @Composable
-fun ActionButtons(onPhq9: () -> Unit, onPmq9: () -> Unit) {
-    Row(
+fun ActionButtons(onPhq9: () -> Unit, onPmq9: () -> Unit, onSleep: () -> Unit, onMedicine: () -> Unit) {
+    Column(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(16.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Button(onClick = onPhq9, modifier = Modifier.weight(1f)) {
-            Text("Isi PHQ-9")
-        }
-        Button(onClick = onPmq9, modifier = Modifier.weight(1f)) {
-            Text("Isi PMQ-9")
-        }
-    }
-}
-
-@Composable
-fun MoodTrendChart(
-    phq9History: List<Phq9Submission>,
-    pmq9History: List<Pmq9Submission>
-) {
-    val modelProducer = remember { CartesianChartModelProducer() }
-
-    LaunchedEffect(phq9History, pmq9History) {
-        modelProducer.runTransaction {
-            if (phq9History.isNotEmpty()) {
-                lineSeries { series(phq9History.map { it.totalScore }) }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Button(onClick = onPhq9, modifier = Modifier.weight(1f)) {
+                Text("Isi PHQ-9")
             }
-            if (pmq9History.isNotEmpty()) {
-                lineSeries { series(pmq9History.map { it.totalScore }) }
+            Button(onClick = onPmq9, modifier = Modifier.weight(1f)) {
+                Text("Isi PMQ-9")
             }
         }
-    }
-
-    Card(modifier = Modifier.fillMaxWidth().height(300.dp)) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = "Biru: PHQ-9 (Depresi), Merah: PMQ-9 (Mania)", style = MaterialTheme.typography.labelSmall)
-            Spacer(modifier = Modifier.height(8.dp))
-            CartesianChartHost(
-                chart = rememberCartesianChart(
-                    rememberLineCartesianLayer(
-                        lineProvider = LineCartesianLayer.LineProvider.series(
-                            LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color.Blue))),
-                            LineCartesianLayer.rememberLine(fill = LineCartesianLayer.LineFill.single(fill(Color.Red)))
-                        )
-                    ),
-                    startAxis = rememberStartAxis(),
-                    bottomAxis = rememberBottomAxis(),
-                ),
-                modelProducer = modelProducer,
-                modifier = Modifier.fillMaxSize()
-            )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Button(
+                onClick = onSleep,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+            ) {
+                Text("Catat Tidur")
+            }
+            Button(
+                onClick = onMedicine,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.tertiary)
+            ) {
+                Text("Cek Obat")
+            }
         }
     }
 }

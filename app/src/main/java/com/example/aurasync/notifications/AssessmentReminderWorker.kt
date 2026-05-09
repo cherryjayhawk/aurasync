@@ -16,7 +16,16 @@ class AssessmentReminderWorker @AssistedInject constructor(
 ) : CoroutineWorker(appContext, workerParams) {
 
     override suspend fun doWork(): Result {
-        val type = inputData.getString("type") ?: "daily"
+        val calendar = Calendar.getInstance()
+        val dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK)
+        val weekOfYear = calendar.get(Calendar.WEEK_OF_YEAR)
+
+        // Alternate PHQ-9 and PMQ-9 on Mondays
+        val type = if (dayOfWeek == Calendar.MONDAY) {
+            if (weekOfYear % 2 == 0) "phq9" else "pmq9"
+        } else {
+            "daily"
+        }
         
         when (type) {
             "phq9" -> notificationHelper.showAssessmentReminder(
@@ -28,8 +37,8 @@ class AssessmentReminderWorker @AssistedInject constructor(
                 "Silakan isi kuesioner mania dua mingguan Anda."
             )
             else -> notificationHelper.showAssessmentReminder(
-                "Cek Mood Harian",
-                "Bagaimana perasaan Anda hari ini?"
+                "Pengingat AuraSync",
+                "Jangan lupa catat mood, obat, tidur, dan jurnal Anda hari ini!"
             )
         }
         
@@ -37,15 +46,15 @@ class AssessmentReminderWorker @AssistedInject constructor(
     }
 
     companion object {
-        fun scheduleDailyReminder(context: Context) {
+        fun scheduleDailyReminder(context: Context, hour: Int = 8, minute: Int = 0) {
             val workRequest = PeriodicWorkRequestBuilder<AssessmentReminderWorker>(24, TimeUnit.HOURS)
-                .setInitialDelay(calculateInitialDelay(8, 0), TimeUnit.MILLISECONDS)
+                .setInitialDelay(calculateInitialDelay(hour, minute), TimeUnit.MILLISECONDS)
                 .setInputData(workDataOf("type" to "daily"))
                 .build()
 
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 "daily_reminder",
-                ExistingPeriodicWorkPolicy.KEEP,
+                ExistingPeriodicWorkPolicy.REPLACE,
                 workRequest
             )
         }

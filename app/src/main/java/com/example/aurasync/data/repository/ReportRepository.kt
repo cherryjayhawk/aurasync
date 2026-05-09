@@ -12,6 +12,7 @@ import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
 import javax.inject.Inject
+import kotlinx.coroutines.flow.first
 import javax.inject.Singleton
 
 @Singleton
@@ -76,10 +77,23 @@ class ReportRepository @Inject constructor(
         return try {
             val file = File(context.cacheDir, "AuraSync_Data_${System.currentTimeMillis()}.csv")
             val writer = file.printWriter()
-            writer.println("Type,Date,Score,Severity")
+            writer.println("Type,Date,Score,Severity,Q1,Q2,Q3,Q4,Q5,Q6,Q7,Q8,Q9")
             
-            // Simplified: just a placeholder for now as we'd need to collect all history
-            writer.println("PHQ-9,2025-01-01,10,Moderate")
+            val dateFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            
+            val phq9List = phq9Repository.getPhq9History().first()
+            phq9List.forEach { sub ->
+                val dateStr = dateFormat.format(sub.submittedAt)
+                val scoresStr = sub.scores.joinToString(",")
+                writer.println("PHQ-9,$dateStr,${sub.totalScore},${sub.severityLevel.labelEn},$scoresStr")
+            }
+
+            val pmq9List = pmq9Repository.getPmq9History().first()
+            pmq9List.forEach { sub ->
+                val dateStr = dateFormat.format(sub.submittedAt)
+                val scoresStr = sub.scores.joinToString(",")
+                writer.println("PMQ-9,$dateStr,${sub.totalScore},${sub.severityLevel.labelEn},$scoresStr")
+            }
             
             writer.close()
             Result.success(file)

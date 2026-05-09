@@ -61,4 +61,21 @@ class MockSettingsRepository @Inject constructor() : SettingsRepository {
     override suspend fun setOnboardingCompleted(completed: Boolean) {
         _onboardingCompleted.value = completed
     }
+
+    private val _reminderTime = MutableStateFlow("08:00:00")
+    override fun getReminderTime(): Flow<String> = _reminderTime.asStateFlow()
+    override suspend fun setReminderTime(time: String) { _reminderTime.value = time }
+
+    private val _fullName = MutableStateFlow("John Doe")
+    private val _dateOfBirth = MutableStateFlow("1990-01-01")
+    override fun getFullName(): Flow<String> = _fullName.asStateFlow()
+    override fun getDateOfBirth(): Flow<String> = _dateOfBirth.asStateFlow()
+    override suspend fun updateProfile(fullName: String, dateOfBirth: String) {
+        _fullName.value = fullName
+        _dateOfBirth.value = dateOfBirth
+    }
+
+    override suspend fun deactivateAccount() {
+        // Mock implementation
+    }
 }

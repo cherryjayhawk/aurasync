@@ -26,9 +26,9 @@ The app enables **real-time, periodic, self-reported mood tracking** with visual
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | **Mobile Frontend** | Kotlin + Android Studio | Native Android app |
-| **Backend** | Node.js + TypeScript | REST API server |
-| **Database** | PostgreSQL | Relational data storage |
-| **IDE / Editor** | Android Studio (frontend), VS Code (backend) | Development |
+| **Backend** | Supabase | Backend-as-a-Service (Auth, DB, Storage) |
+| **Database** | Supabase (PostgreSQL) | Relational data storage with RLS |
+| **IDE / Editor** | Android Studio | Development |
 | **API Testing** | Postman | Manual endpoint verification |
 | **Architecture** | MVVM (Model-View-ViewModel) | Frontend pattern |
 | **SDLC** | Waterfall | Sequential development model |
@@ -45,16 +45,19 @@ ViewModel      → Business logic, LiveData/StateFlow holders, UI state manageme
 - ViewModel must be **framework-independent** (testable without Android framework)
 - Use **data binding** or **Kotlin Flow** for View ↔ ViewModel communication
 
-### 2.3 Backend Structure
-- **Runtime:** Node.js
-- **Language:** TypeScript (strict mode preferred)
-- **API Style:** RESTful JSON
+### 2.3 Backend Structure (Supabase)
+- **Platform:** Supabase Cloud
+- **Services Used:**
+  - **Auth:** Email/Password authentication & JWT management
+  - **Database:** PostgreSQL with Row Level Security (RLS)
+  - **Edge Functions:** Deno/TypeScript for complex logic (e.g., reports, custom validations)
+  - **Realtime:** Real-time updates for clinician alerts
 - **Key Responsibilities:**
-  - User authentication & authorization
-  - PHQ-9 / PMQ-9 submission handling
-  - Score calculation & interpretation
-  - Statistics aggregation (trends, history)
-  - Push notification scheduling (adaptive reminders)
+  - User authentication & authorization via Supabase Auth
+  - Secure data access via RLS policies
+  - PHQ-9 / PMQ-9 submission handling (PostgREST)
+  - Score interpretation & statistics (Edge Functions or Client-side)
+  - Push notification triggers via Edge Functions + FCM
 
 ---
 
@@ -347,102 +350,32 @@ activity_logs (
 
 ---
 
-## 5. API Design
+## 5. API & Data Access Design (Supabase)
 
-### 5.1 Authentication Endpoints
-```
-POST   /api/v1/auth/register           → Create new account
-POST   /api/v1/auth/login              → Authenticate, return JWT + refresh token
-POST   /api/v1/auth/refresh            → Refresh access token
-POST   /api/v1/auth/logout             → Invalidate tokens
-POST   /api/v1/auth/forgot-password    → Send reset email
-POST   /api/v1/auth/reset-password     → Reset with token
-GET    /api/v1/auth/me                 → Get current user profile
-PUT    /api/v1/auth/me                 → Update profile
-DELETE /api/v1/auth/me                 → Deactivate account
-```
+The application interacts with Supabase primarily via the **Supabase Kotlin SDK**. While PostgREST auto-generates RESTful endpoints, the following logical structure is maintained:
 
-### 5.2 PHQ-9 Endpoints
-```
-POST   /api/v1/phq9                    → Submit new PHQ-9 assessment
-GET    /api/v1/phq9                    → List user's PHQ-9 history (paginated)
-GET    /api/v1/phq9/:id                → Get single submission detail
-GET    /api/v1/phq9/statistics         → Get trend statistics (avg, min, max, count)
-GET    /api/v1/phq9/latest             → Get most recent submission
-```
+### 5.1 Authentication (Supabase Auth)
+- `auth.signUp()` → Create new account
+- `auth.signInWithEmail()` → Authenticate
+- `auth.refreshSession()` → Refresh access token
+- `auth.signOut()` → Invalidate sessions
+- `auth.resetPasswordForEmail()` → Send reset email
+- `auth.currentUser()` → Get current user profile
+- `auth.updateUser()` → Update profile
 
-### 5.3 PMQ-9 Endpoints
-```
-POST   /api/v1/pmq9                    → Submit new PMQ-9 assessment
-GET    /api/v1/pmq9                    → List user's PMQ-9 history (paginated)
-GET    /api/v1/pmq9/:id                → Get single submission detail
-GET    /api/v1/pmq9/statistics         → Get trend statistics
-GET    /api/v1/pmq9/latest             → Get most recent submission
-```
+### 5.2 PHQ-9 & PMQ-9 (PostgREST)
+- `from("phq9_submissions").insert()` → Submit new assessment
+- `from("phq9_submissions").select()` → List user's history
+- `rpc("get_phq9_stats")` → Get trend statistics (via PostgreSQL Function)
 
-### 5.4 Dashboard Endpoints
-```
-GET    /api/v1/dashboard/summary       → Combined latest PHQ-9 + PMQ-9 + streak info
-GET    /api/v1/dashboard/trends        → Chart data points for visualization
-GET    /api/v1/dashboard/calendar      → Calendar heatmap data for date range
-```
+### 5.3 Dashboard & Trends
+- `rpc("get_dashboard_summary")` → Combined latest info
+- `from("view_trends").select()` → Chart data points
 
-### 5.5 Reminder Endpoints
-```
-GET    /api/v1/reminders               → List upcoming reminders
-POST   /api/v1/reminders               → Create custom reminder
-PUT    /api/v1/reminders/:id           → Update reminder (time, snooze)
-DELETE /api/v1/reminders/:id           → Cancel reminder
-POST   /api/v1/reminders/:id/complete  → Mark reminder as completed
-```
-
-### 5.6 Report Endpoints
-```
-POST   /api/v1/reports/generate        → Generate PDF report (async, return job ID)
-GET    /api/v1/reports/:id             → Download generated report
-GET    /api/v1/reports                 → List generated reports
-POST   /api/v1/reports/share           → Generate shareable link
-```
-
-### 5.7 Clinician Endpoints
-```
-GET    /api/v1/clinician/patients      → List linked patients
-GET    /api/v1/clinician/patients/:id  → View patient detail
-POST   /api/v1/clinician/patients/:id/notes  → Add clinical note
-GET    /api/v1/clinician/alerts        → Get active risk alerts
-POST   /api/v1/clinician/invite        → Send patient invitation
-```
-
-### 5.8 Response Format
-```json
-{
-  "success": true,
-  "message": "Operation successful",
-  "data": { ... },
-  "meta": {
-    "page": 1,
-    "limit": 20,
-    "total": 150,
-    "total_pages": 8
-  },
-  "timestamp": "2025-07-23T10:00:00Z"
-}
-```
-
-### 5.9 Error Format
-```json
-{
-  "success": false,
-  "error": {
-    "code": "VALIDATION_ERROR",
-    "message": "Invalid input data",
-    "details": [
-      { "field": "q1_score", "message": "Must be between 0 and 3" }
-    ]
-  },
-  "timestamp": "2025-07-23T10:00:00Z"
-}
-```
+### 5.4 Edge Functions (Complex Logic)
+- `POST /functions/v1/generate-report` → Generate PDF report
+- `POST /functions/v1/send-invite` → Send patient invitation
+- `POST /functions/v1/trigger-notifications` → Handle scheduled reminders
 
 ---
 
@@ -534,7 +467,7 @@ This project follows a **strict Waterfall model**. Do **not** iterate backward w
 |-------|-------------|----------|
 | 1. Requirements Analysis | Locked feature list, questionnaire specs, user stories, acceptance criteria | 2 weeks |
 | 2. System Design | DB schema, API contracts (OpenAPI/Swagger), UI mockups (Figma), architecture diagrams | 3 weeks |
-| 3. Implementation | Frontend (Android), Backend (Node.js), Database setup, Integration | 8 weeks |
+| 3. Implementation | Frontend (Android), Supabase configuration, Database setup, Integration | 8 weeks |
 | 4. Testing | Unit tests, black-box tests, integration tests, bug fixes | 3 weeks |
 | 5. Evaluation | Pilot study with target users, data collection, analysis | 2 weeks |
 | 6. Reporting | Thesis documentation, final presentation, source code archive | 2 weeks |
@@ -558,8 +491,8 @@ Key citations from the proposal:
 When working on this codebase:
 
 1. **Respect the thesis context:** This is academic work. Code must be clean, well-commented, and justifiable in a thesis defense.
-2. **Maintain separation of concerns:** Strict MVVM on Android; clear service/repository layers in Node.js.
-3. **Document API changes:** Update Postman collections and this AGENTS.md if endpoints change.
+2. **Maintain separation of concerns:** Strict MVVM on Android; clear repository layers utilizing Supabase Kotlin SDK.
+3. **Document Database Changes:** Update SQL migrations and this AGENTS.md if schema or RLS policies change.
 4. **Validate scoring logic:** Any changes to PHQ-9/PMQ-9 calculation must be backed by clinical literature.
 5. **Prioritize stability over features:** Waterfall methodology means requirements are fixed; avoid scope creep.
 6. **Use Indonesian for user-facing strings** unless explicitly specified otherwise.

@@ -11,12 +11,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     viewModel: SettingsViewModel,
-    onNavigateBack: () -> Unit
+    onNavigateBack: () -> Unit,
+    onLogout: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsState()
     val scrollState = rememberScrollState()
@@ -27,7 +31,7 @@ fun SettingsScreen(
                 title = { Text("Pengaturan") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Kembali")
+                        Icon(Icons.Default.ArrowBack, contentDescription = "Kembali")
                     }
                 }
             )
@@ -41,13 +45,59 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
-            // F-SETTINGS-01: Notification Preferences
-            SettingsSection(title = "Notifikasi", icon = Icons.Default.Notifications) {
-                TogglePreference(
-                    title = "Pengingat Harian",
-                    checked = uiState.reminderEnabled,
-                    onCheckedChange = { viewModel.toggleNotification("reminder", it) }
+            // F-AUTH-04: Profile Management
+            SettingsSection(title = "Profil Pengguna", icon = Icons.Default.Person) {
+                var fullName by remember(uiState.fullName) { mutableStateOf(uiState.fullName) }
+                var dateOfBirth by remember(uiState.dateOfBirth) { mutableStateOf(uiState.dateOfBirth) }
+                
+                var showDatePicker by remember { mutableStateOf(false) }
+                val datePickerState = rememberDatePickerState()
+
+                LaunchedEffect(datePickerState.selectedDateMillis) {
+                    datePickerState.selectedDateMillis?.let { millis ->
+                        val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                        dateOfBirth = formatter.format(Date(millis))
+                    }
+                }
+
+                OutlinedTextField(
+                    value = fullName,
+                    onValueChange = { fullName = it },
+                    label = { Text("Nama Lengkap") },
+                    modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedTextField(
+                    value = dateOfBirth,
+                    onValueChange = { },
+                    readOnly = true,
+                    label = { Text("Tanggal Lahir") },
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        IconButton(onClick = { showDatePicker = true }) { Text("📅") }
+                    }
+                )
+                if (showDatePicker) {
+                    DatePickerDialog(
+                        onDismissRequest = { showDatePicker = false },
+                        confirmButton = { TextButton(onClick = { showDatePicker = false }) { Text("OK") } }
+                    ) {
+                        DatePicker(state = datePickerState)
+                    }
+                }
+                Button(
+                    onClick = { viewModel.updateProfile(fullName, dateOfBirth) },
+                    modifier = Modifier.align(Alignment.End)
+                ) {
+                    Text("Simpan Profil")
+                }
+            }
+
+            // F-SETTINGS-01: Notification Preferences
+            SettingsSection(title = "Notifikasi & Pengingat", icon = Icons.Default.Notifications) {
+                SystemRemindersSection()
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
                 TogglePreference(
                     title = "Peringatan Risiko",
                     checked = uiState.riskAlertEnabled,
@@ -122,6 +172,31 @@ fun SettingsScreen(
                     Spacer(Modifier.width(8.dp))
                     Text("Kebijakan Privasi & Izin Data")
                 }
+                
+                Spacer(modifier = Modifier.height(16.dp))
+                
+                Button(
+                    onClick = { 
+                        viewModel.deactivateAccount(onComplete = onLogout)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Default.DeleteForever, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Nonaktifkan Akun")
+                }
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            Button(
+                onClick = { viewModel.logout(onComplete = onLogout) },
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Icon(Icons.Default.Logout, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Keluar (Logout)")
             }
         }
     }

@@ -20,10 +20,19 @@ interface SettingsRepository {
     fun getNotificationEnabled(type: String): Flow<Boolean>
     suspend fun setNotificationEnabled(type: String, enabled: Boolean)
 
+    fun getReminderTime(): Flow<String>
+    suspend fun setReminderTime(time: String)
+
     fun getEmergencyContactName(): Flow<String>
     fun getEmergencyContactPhone(): Flow<String>
     suspend fun updateEmergencyContact(name: String, phone: String)
+    
+    fun getFullName(): Flow<String>
+    fun getDateOfBirth(): Flow<String>
+    suspend fun updateProfile(fullName: String, dateOfBirth: String)
 
     fun isOnboardingCompleted(): Flow<Boolean>
     suspend fun setOnboardingCompleted(completed: Boolean)
+
+    suspend fun deactivateAccount()
 }

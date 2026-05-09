@@ -67,6 +67,10 @@ fun LoginScreen(
             Text("Don't have an account? Register")
         }
 
+        TextButton(onClick = { viewModel.resetPassword(email) }) {
+            Text("Lupa Password?")
+        }
+
         if (authState is AuthState.Error) {
             Text(
                 text = (authState as AuthState.Error).message,
@@ -77,8 +81,10 @@ fun LoginScreen(
 
         if (authState is AuthState.Success) {
             val data = (authState as AuthState.Success).data
+            val context = androidx.compose.ui.platform.LocalContext.current
             LaunchedEffect(data) {
-                onLoginSuccess(data)
+                com.example.aurasync.data.local.SyncWorker.startSync(context)
+                (data as? AuthResponse)?.let { onLoginSuccess(it) }
             }
         }
     }

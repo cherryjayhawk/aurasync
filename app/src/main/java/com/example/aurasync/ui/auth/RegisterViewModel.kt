@@ -5,37 +5,48 @@ import androidx.lifecycle.viewModelScope
 import com.example.aurasync.data.model.RegisterRequest
 import com.example.aurasync.data.repository.AuthRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import io.github.jan.supabase.exceptions.RestException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class RegisterViewModel @Inject constructor(private val repository: AuthRepository) : ViewModel() {
     private val _authState = MutableStateFlow<AuthState>(AuthState.Idle)
-    val authState: StateFlow<AuthState> = _authState
+    val authState: StateFlow<AuthState> = _authState.asStateFlow()
 
     fun register(request: RegisterRequest) {
         if (!isPasswordValid(request.password)) {
-            _authState.value = AuthState.Error("Password must be at least 8 characters and include uppercase, lowercase, and a number")
+            _authState.value = AuthState.Error("Password harus minimal 8 karakter dan mengandung huruf besar, huruf kecil, dan angka")
             return
         }
         viewModelScope.launch {
             _authState.value = AuthState.Loading
             try {
-                val response = repository.register(request)
-                if (response.isSuccessful && response.body()?.success == true) {
-                    val data = response.body()?.data
-                    if (data != null) {
-                        _authState.value = AuthState.Success(data)
-                    } else {
-                        _authState.value = AuthState.Error("Empty response data")
-                    }
-                } else {
-                    _authState.value = AuthState.Error(response.body()?.message ?: "Registration failed")
+                repository.register(request)
+                _authState.value = AuthState.OtpRequired(request.email)
+            } catch (e: RestException) {
+                val errorMessage = when (e.error) {
+                    "user_already_exists" -> "Email sudah terdaftar"
+                    else -> "Registrasi gagal: ${e.error}"
                 }
+                _authState.value = AuthState.Error(errorMessage)
             } catch (e: Exception) {
-                _authState.value = AuthState.Error(e.message ?: "An unknown error occurred")
+                _authState.value = AuthState.Error("Terjadi kesalahan: ${e.localizedMessage?.substringBefore("\n")}")
+            }
+        }
+    }
+
+    fun verifyOtp(email: String, token: String) {
+        viewModelScope.launch {
+            _authState.value = AuthState.Loading
+            try {
+                repository.verifyOtp(email, token)
+                _authState.value = AuthState.Success("Verifikasi berhasil! Silakan login.")
+            } catch (e: Exception) {
+                _authState.value = AuthState.Error("Verifikasi gagal: ${e.localizedMessage?.substringBefore("\n")}")
             }
         }
     }

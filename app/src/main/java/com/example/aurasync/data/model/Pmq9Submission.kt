@@ -8,7 +8,7 @@ data class Pmq9Submission(
     val submittedAt: Date = Date(),
     val scores: List<Int>,
     val totalScore: Int = scores.sum(),
-    val severityLevel: SeverityLevel = SeverityLevel.fromPhq9Score(scores.sum()), // PMQ-9 also uses 0-27, reuse SeverityLevel logic for now or adapt if thresholds differ
+    val severityLevel: SeverityLevel = SeverityLevel.fromPmq9Score(scores.sum()),
     val isSynced: Boolean = false
 ) {
     val isClinicallySignificant: Boolean = totalScore >= 10

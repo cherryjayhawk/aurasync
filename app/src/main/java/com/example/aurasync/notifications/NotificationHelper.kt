@@ -92,7 +92,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(1, notification)
+        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
         saveNotification(title, message, "reminder")
     }
 
@@ -107,7 +107,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(2, notification)
+        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
         saveNotification(title, message, "risk_alert")
     }
 
@@ -123,7 +123,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(3, notification)
+        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
         saveNotification(title, message, "motivational")
     }
 
@@ -139,7 +139,7 @@ class NotificationHelper @Inject constructor(
             .setAutoCancel(true)
             .build()
 
-        notificationManager.notify(4, notification)
+        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
         saveNotification(title, message, "streak")
     }
 

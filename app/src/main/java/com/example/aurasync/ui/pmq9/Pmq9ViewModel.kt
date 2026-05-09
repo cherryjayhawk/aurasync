@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.aurasync.data.model.Pmq9Submission
 import com.example.aurasync.data.model.pmq9Questions
+import com.example.aurasync.data.repository.AuthRepository
 import com.example.aurasync.data.repository.Pmq9Repository
 import com.example.aurasync.data.repository.StreakRepository
 import com.example.aurasync.notifications.NotificationHelper
@@ -33,7 +34,8 @@ data class Pmq9UiState(
 class Pmq9ViewModel @Inject constructor(
     private val repository: Pmq9Repository,
     private val streakRepository: StreakRepository,
-    private val notificationHelper: NotificationHelper
+    private val notificationHelper: NotificationHelper,
+    private val authRepository: AuthRepository
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(Pmq9UiState())
@@ -85,9 +87,11 @@ class Pmq9ViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.update { it.copy(isSubmitting = true, errorMessage = null) }
             
+            val userId = authRepository.getCurrentUser()?.id ?: "anonymous"
+            
             val scores = pmq9Questions.map { state.responses[it.id] ?: 0 }
             val submission = Pmq9Submission(
-                userId = "user_id_placeholder",
+                userId = userId,
                 scores = scores
             )
 

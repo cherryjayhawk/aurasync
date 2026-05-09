@@ -6,7 +6,7 @@ data class NotificationItem(
     val id: String,
     val title: String,
     val message: String,
-    val type: String, // reminder, risk_alert, streak, system
+    val type: String, // reminder, risk_alert, system
     val sentAt: Date = Date(),
     val isRead: Boolean = false
 )

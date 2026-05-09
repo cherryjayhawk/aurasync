@@ -6,7 +6,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
-import androidx.compose.material.icons.filled.Emergency
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,7 +47,7 @@ fun DashboardScreen(
                 containerColor = MaterialTheme.colorScheme.errorContainer,
                 contentColor = MaterialTheme.colorScheme.error
             ) {
-                Icon(Icons.Default.Emergency, contentDescription = "Bantuan Darurat")
+                Icon(Icons.Default.Warning, contentDescription = "Bantuan Darurat")
             }
         }
     ) { paddingValues ->
@@ -72,7 +72,6 @@ fun DashboardScreen(
                     .verticalScroll(scrollState),
                 verticalArrangement = Arrangement.spacedBy(24.dp)
             ) {
-                StreakCard(streakCount = uiState.streakCount)
 
                 Text(
                     text = "Kuesioner Pemantauan",
@@ -103,22 +102,7 @@ fun DashboardScreen(
     }
 }
 
-@Composable
-fun StreakCard(streakCount: Int) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(text = "🔥 Streak Anda", style = MaterialTheme.typography.labelLarge)
-            Text(
-                text = "$streakCount Hari Berturut-turut",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
+
 
 @Composable
 fun ActionButtons(onPhq9: () -> Unit, onPmq9: () -> Unit, onSleep: () -> Unit, onMedicine: () -> Unit) {

@@ -9,7 +9,6 @@ import com.example.aurasync.data.local.dao.JournalDao
 import com.example.aurasync.data.local.dao.Phq9Dao
 import com.example.aurasync.data.local.dao.Pmq9Dao
 import com.example.aurasync.data.local.dao.SleepDao
-import com.example.aurasync.data.local.dao.StreakDao
 import com.example.aurasync.data.local.dao.UserDao
 import dagger.Module
 import dagger.Provides
@@ -58,9 +57,6 @@ object AppModule {
 
     @Provides
     fun provideUserDao(database: AppDatabase): UserDao = database.userDao()
-
-    @Provides
-    fun provideStreakDao(database: AppDatabase): StreakDao = database.streakDao()
 
     @Provides
     fun provideJournalDao(database: AppDatabase): JournalDao = database.journalDao()

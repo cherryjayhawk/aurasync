@@ -6,13 +6,12 @@ import com.example.aurasync.data.model.Phq9Submission
 import com.example.aurasync.data.model.phq9Questions
 import com.example.aurasync.data.repository.AuthRepository
 import com.example.aurasync.data.repository.Phq9Repository
-import com.example.aurasync.data.repository.StreakRepository
+
 import com.example.aurasync.notifications.NotificationHelper
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Calendar
@@ -33,7 +32,6 @@ data class Phq9UiState(
 @HiltViewModel
 class Phq9ViewModel @Inject constructor(
     private val repository: Phq9Repository,
-    private val streakRepository: StreakRepository,
     private val notificationHelper: NotificationHelper,
     private val authRepository: AuthRepository
 ) : ViewModel() {
@@ -95,20 +93,6 @@ class Phq9ViewModel @Inject constructor(
                 .onSuccess {
                     _uiState.update { it.copy(isSubmitting = false, submissionSuccess = true) }
                     
-                    // Update streak
-                    streakRepository.incrementStreak()
-                    streakRepository.updateLastAssessmentDate()
-                    
-                    // Show streak milestone notification
-                    viewModelScope.launch {
-                        val streak = streakRepository.getStreakCount().first()
-                        if (streak > 0 && streak % 7 == 0) {
-                            notificationHelper.showStreakMilestone(
-                                "Luar biasa! Anda telah mengisi kuesioner selama $streak hari berturut-turut."
-                            )
-                        }
-                    }
-
                     // F-PHQ9-02: Suicide Risk Flag
                     if (submission.hasSuicideRisk) {
                         viewModelScope.launch {

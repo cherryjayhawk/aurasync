@@ -44,4 +44,42 @@ class OfflineFirstJournalRepository @Inject constructor(
             Result.failure(e)
         }
     }
+
+    override suspend fun updateJournal(journal: Journal): Result<Unit> {
+        return try {
+            val journalId = journal.id ?: return Result.failure(Exception("Journal ID is missing"))
+            val entity = JournalEntity(
+                id = journalId,
+                userId = journal.userId,
+                content = journal.content,
+                date = journal.date,
+                isSynced = false,
+                isActive = true
+            )
+            journalDao.insertJournal(entity)
+            com.example.aurasync.data.local.SyncWorker.startSync(context)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
+    override suspend fun deleteJournal(journal: Journal): Result<Unit> {
+        return try {
+            val journalId = journal.id ?: return Result.failure(Exception("Journal ID is missing"))
+            val entity = JournalEntity(
+                id = journalId,
+                userId = journal.userId,
+                content = journal.content,
+                date = journal.date,
+                isSynced = false,
+                isActive = false
+            )
+            journalDao.insertJournal(entity)
+            com.example.aurasync.data.local.SyncWorker.startSync(context)
+            Result.success(Unit)
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
 }

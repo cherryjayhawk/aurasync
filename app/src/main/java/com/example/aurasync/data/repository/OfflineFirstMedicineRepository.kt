@@ -18,8 +18,13 @@ class OfflineFirstMedicineRepository @Inject constructor(
         com.example.aurasync.data.local.SyncWorker.startSync(context)
     }
     
+    override suspend fun updateMedicine(medicine: MedicineEntity) {
+        medicineDao.insertMedicine(medicine.copy(isSynced = false))
+        com.example.aurasync.data.local.SyncWorker.startSync(context)
+    }
+
     override suspend fun deleteMedicine(medicine: MedicineEntity) {
-        // Soft delete for cloud sync
+        // Soft delete locally, SyncWorker will execute hard delete
         medicineDao.insertMedicine(medicine.copy(isActive = false, isSynced = false))
         com.example.aurasync.data.local.SyncWorker.startSync(context)
     }

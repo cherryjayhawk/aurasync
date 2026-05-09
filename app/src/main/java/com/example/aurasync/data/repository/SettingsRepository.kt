@@ -8,14 +8,6 @@ interface SettingsRepository {
     fun getQuietHoursEnd(): Flow<Int>
     suspend fun setQuietHours(enabled: Boolean, start: Int, end: Int)
 
-    fun getThemePreference(): Flow<String> // light, dark, system
-    suspend fun setThemePreference(theme: String)
-
-    fun getFontSizePreference(): Flow<String> // small, medium, large
-    suspend fun setFontSizePreference(size: String)
-
-    fun getLanguagePreference(): Flow<String> // id, en
-    suspend fun setLanguagePreference(lang: String)
 
     fun getNotificationEnabled(type: String): Flow<Boolean>
     suspend fun setNotificationEnabled(type: String, enabled: Boolean)

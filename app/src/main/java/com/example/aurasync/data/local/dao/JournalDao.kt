@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface JournalDao {
-    @Query("SELECT * FROM journals WHERE userId = :userId ORDER BY date DESC")
+    @Query("SELECT * FROM journals WHERE userId = :userId AND isActive = 1 ORDER BY date DESC")
     fun getJournalsByUserId(userId: String): Flow<List<JournalEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)

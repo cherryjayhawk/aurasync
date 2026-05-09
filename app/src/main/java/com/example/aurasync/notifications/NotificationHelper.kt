@@ -26,7 +26,6 @@ class NotificationHelper @Inject constructor(
     companion object {
         const val REMINDER_CHANNEL_ID = "reminder_channel"
         const val RISK_CHANNEL_ID = "risk_channel"
-        const val STREAK_CHANNEL_ID = "streak_channel"
         const val MOTIVATIONAL_CHANNEL_ID = "motivational_channel"
     }
 
@@ -48,12 +47,6 @@ class NotificationHelper @Inject constructor(
                 NotificationManager.IMPORTANCE_HIGH
             )
 
-            val streakChannel = NotificationChannel(
-                STREAK_CHANNEL_ID,
-                "Streak Milestones",
-                NotificationManager.IMPORTANCE_LOW
-            )
-
             val motivationalChannel = NotificationChannel(
                 MOTIVATIONAL_CHANNEL_ID,
                 "Motivational Messages",
@@ -62,7 +55,6 @@ class NotificationHelper @Inject constructor(
 
             notificationManager.createNotificationChannel(reminderChannel)
             notificationManager.createNotificationChannel(riskChannel)
-            notificationManager.createNotificationChannel(streakChannel)
             notificationManager.createNotificationChannel(motivationalChannel)
         }
     }
@@ -125,22 +117,6 @@ class NotificationHelper @Inject constructor(
 
         notificationManager.notify(System.currentTimeMillis().toInt(), notification)
         saveNotification(title, message, "motivational")
-    }
-
-    suspend fun showStreakMilestone(message: String) {
-        if (isQuietHours()) return
-
-        val title = "Hebat!"
-        val notification = NotificationCompat.Builder(context, STREAK_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
-            .setContentTitle(title)
-            .setContentText(message)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setAutoCancel(true)
-            .build()
-
-        notificationManager.notify(System.currentTimeMillis().toInt(), notification)
-        saveNotification(title, message, "streak")
     }
 
     private suspend fun saveNotification(title: String, message: String, type: String) {

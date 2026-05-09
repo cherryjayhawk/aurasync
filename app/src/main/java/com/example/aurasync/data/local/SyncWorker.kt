@@ -38,17 +38,114 @@ class SyncWorker @AssistedInject constructor(
 
     override suspend fun doWork(): Result = coroutineScope {
         try {
-            // Sync PHQ-9 and PMQ-9 as before...
             val unsyncedPhq9 = phq9Dao.getUnsyncedPhq9Submissions()
             val unsyncedPmq9 = pmq9Dao.getUnsyncedPmq9Submissions()
             val unsyncedJournals = journalDao.getUnsyncedJournals()
             val unsyncedSleep = sleepDao.getUnsyncedSleepRecords()
             val unsyncedMedicines = medicineDao.getUnsyncedMedicines()
 
-            // PULL & PUSH LOGIC
             val currentUserId = supabaseClient.auth.currentUserOrNull()?.id
             if (currentUserId != null) {
-                // --- PULL DATA FROM CLOUD ---
+                // --- PUSH DATA TO CLOUD FIRST ---
+                if (!(unsyncedPhq9.isEmpty() && unsyncedPmq9.isEmpty() && unsyncedJournals.isEmpty() && unsyncedSleep.isEmpty() && unsyncedMedicines.isEmpty())) {
+                    val phq9Syncs = unsyncedPhq9.map { entity ->
+                        async {
+                            val domain = entity.toDomain()
+                            val data = mapOf(
+                                "user_id" to domain.userId,
+                                "submitted_at" to dateFormat.format(domain.submittedAt),
+                                "q1_score" to domain.scores.getOrElse(0) { 0 },
+                                "q2_score" to domain.scores.getOrElse(1) { 0 },
+                                "q3_score" to domain.scores.getOrElse(2) { 0 },
+                                "q4_score" to domain.scores.getOrElse(3) { 0 },
+                                "q5_score" to domain.scores.getOrElse(4) { 0 },
+                                "q6_score" to domain.scores.getOrElse(5) { 0 },
+                                "q7_score" to domain.scores.getOrElse(6) { 0 },
+                                "q8_score" to domain.scores.getOrElse(7) { 0 },
+                                "q9_score" to domain.scores.getOrElse(8) { 0 },
+                                "severity_level" to domain.severityLevel.name.lowercase()
+                            )
+                            supabaseClient.postgrest.from("phq9_submissions").insert(data)
+                            phq9Dao.markAsSynced(entity.id)
+                        }
+                    }
+
+                    val pmq9Syncs = unsyncedPmq9.map { entity ->
+                        async {
+                            val domain = entity.toDomain()
+                            val data = mapOf(
+                                "user_id" to domain.userId,
+                                "submitted_at" to dateFormat.format(domain.submittedAt),
+                                "q1_score" to domain.scores.getOrElse(0) { 0 },
+                                "q2_score" to domain.scores.getOrElse(1) { 0 },
+                                "q3_score" to domain.scores.getOrElse(2) { 0 },
+                                "q4_score" to domain.scores.getOrElse(3) { 0 },
+                                "q5_score" to domain.scores.getOrElse(4) { 0 },
+                                "q6_score" to domain.scores.getOrElse(5) { 0 },
+                                "q7_score" to domain.scores.getOrElse(6) { 0 },
+                                "q8_score" to domain.scores.getOrElse(7) { 0 },
+                                "q9_score" to domain.scores.getOrElse(8) { 0 },
+                                "severity_level" to domain.severityLevel.name.lowercase()
+                            )
+                            supabaseClient.postgrest.from("pmq9_submissions").insert(data)
+                            pmq9Dao.markAsSynced(entity.id)
+                        }
+                    }
+
+                    val journalSyncs = unsyncedJournals.map { entity ->
+                        async {
+                            val data = mapOf(
+                                "id" to entity.id,
+                                "user_id" to entity.userId,
+                                "content" to entity.content,
+                                "date" to dateFormat.format(entity.date),
+                                "is_active" to entity.isActive
+                            )
+                            supabaseClient.postgrest.from("journals").upsert(data)
+                            journalDao.markAsSynced(entity.id)
+                        }
+                    }
+
+                    val sleepSyncs = unsyncedSleep.map { entity ->
+                        async {
+                            val data = mapOf(
+                                "id" to entity.id,
+                                "user_id" to entity.userId,
+                                "duration_hours" to entity.durationHours,
+                                "quality" to entity.quality,
+                                "note" to entity.note,
+                                "date" to dateFormat.format(entity.date)
+                            )
+                            supabaseClient.postgrest.from("sleep_records").upsert(data)
+                            sleepDao.markAsSynced(entity.id)
+                        }
+                    }
+
+                    val medicineSyncs = unsyncedMedicines.map { entity ->
+                        async {
+                            if (!entity.isActive) {
+                                supabaseClient.postgrest.from("medicines").delete { filter { eq("id", entity.id) } }
+                                medicineDao.deleteMedicine(entity)
+                            } else {
+                                val data = buildJsonObject {
+                                    put("id", entity.id)
+                                    put("user_id", entity.userId.takeIf { it.isNotBlank() } ?: currentUserId ?: "")
+                                    put("name", entity.name)
+                                    put("frequency", entity.frequency)
+                                    put("days_of_week", entity.daysOfWeek)
+                                    put("time_hour", entity.timeHour)
+                                    put("time_minute", entity.timeMinute)
+                                }
+                                supabaseClient.postgrest.from("medicines").upsert(data)
+                                medicineDao.markAsSynced(entity.id)
+                            }
+                        }
+                    }
+
+                    (phq9Syncs + pmq9Syncs + journalSyncs + sleepSyncs + medicineSyncs).awaitAll()
+                }
+
+                // --- THEN PULL DATA FROM CLOUD ---
                 try {
                     val remotePhq9 = supabaseClient.postgrest.from("phq9_submissions").select {
                         filter { eq("user_id", currentUserId) }
@@ -138,12 +235,14 @@ class SyncWorker @AssistedInject constructor(
                                 try { dateFormat.parse(dateStr)?.time ?: System.currentTimeMillis() }
                                 catch (e2: Exception) { System.currentTimeMillis() }
                             }
+                            val isActive = json["is_active"]?.jsonPrimitive?.booleanOrNull ?: true
                             com.example.aurasync.data.local.entity.JournalEntity(
                                 id = id,
                                 userId = currentUserId,
                                 content = content,
                                 date = java.util.Date(date),
-                                isSynced = true
+                                isSynced = true,
+                                isActive = isActive
                             )
                         } catch (e: Exception) { null }
                     }
@@ -177,6 +276,7 @@ class SyncWorker @AssistedInject constructor(
                         } catch (e: Exception) { null }
                     }
                     sleepEntities.forEach { sleepDao.insertSleepRecord(it) }
+                    
                     val remoteMedicines = supabaseClient.postgrest.from("medicines").select {
                         filter { eq("user_id", currentUserId) }
                     }.decodeList<JsonObject>()
@@ -188,7 +288,6 @@ class SyncWorker @AssistedInject constructor(
                             val daysOfWeek = json["days_of_week"]?.jsonPrimitive?.content ?: ""
                             val timeHour = json["time_hour"]?.jsonPrimitive?.int ?: 8
                             val timeMinute = json["time_minute"]?.jsonPrimitive?.int ?: 0
-                            val isActive = json["is_active"]?.jsonPrimitive?.booleanOrNull ?: true
                             com.example.aurasync.data.local.entity.MedicineEntity(
                                 id = id,
                                 userId = currentUserId,
@@ -197,7 +296,7 @@ class SyncWorker @AssistedInject constructor(
                                 daysOfWeek = daysOfWeek,
                                 timeHour = timeHour,
                                 timeMinute = timeMinute,
-                                isActive = isActive,
+                                isActive = true,
                                 isSynced = true
                             )
                         } catch (e: Exception) { null }
@@ -225,12 +324,9 @@ class SyncWorker @AssistedInject constructor(
                                 role = remoteProfile["role"]?.jsonPrimitive?.content ?: "patient",
                                 emergencyContactName = remoteProfile["emergency_contact_name"]?.jsonPrimitive?.content,
                                 emergencyContactPhone = remoteProfile["emergency_contact_phone"]?.jsonPrimitive?.content,
-                                preferredLanguage = remoteProfile["preferred_language"]?.jsonPrimitive?.content ?: "id",
                                 reminderTime = remoteProfile["reminder_time"]?.jsonPrimitive?.content ?: "08:00:00",
                                 doNotDisturbStart = remoteProfile["do_not_disturb_start"]?.jsonPrimitive?.content ?: "22:00:00",
                                 doNotDisturbEnd = remoteProfile["do_not_disturb_end"]?.jsonPrimitive?.content ?: "07:00:00",
-                                themePreference = remoteProfile["theme_preference"]?.jsonPrimitive?.content ?: "system",
-                                fontSizePreference = remoteProfile["font_size"]?.jsonPrimitive?.content ?: "medium",
                                 researchConsent = remoteProfile["research_consent"]?.jsonPrimitive?.booleanOrNull ?: false,
                                 isQuietHoursEnabled = remoteProfile["is_quiet_hours_enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
                                 reminderEnabled = remoteProfile["reminder_enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
@@ -250,7 +346,7 @@ class SyncWorker @AssistedInject constructor(
                                 journalHour = remoteProfile["journal_hour"]?.jsonPrimitive?.int ?: 21,
                                 journalMinute = remoteProfile["journal_minute"]?.jsonPrimitive?.int ?: 0,
                                 riskAlertEnabled = remoteProfile["risk_alert_enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
-                                streakNotificationEnabled = remoteProfile["streak_notification_enabled"]?.jsonPrimitive?.booleanOrNull ?: true,
+
                                 onboardingCompleted = remoteProfile["onboarding_completed"]?.jsonPrimitive?.booleanOrNull ?: true,
                                 isActive = true,
                                 lastSyncAt = System.currentTimeMillis()
@@ -273,12 +369,9 @@ class SyncWorker @AssistedInject constructor(
                             put("date_of_birth", userEntity.dateOfBirth)
                             put("emergency_contact_name", userEntity.emergencyContactName)
                             put("emergency_contact_phone", userEntity.emergencyContactPhone)
-                            put("preferred_language", userEntity.preferredLanguage)
                             put("reminder_time", userEntity.reminderTime)
                             put("do_not_disturb_start", userEntity.doNotDisturbStart)
                             put("do_not_disturb_end", userEntity.doNotDisturbEnd)
-                            put("theme_preference", userEntity.themePreference)
-                            put("font_size", userEntity.fontSizePreference)
                             put("research_consent", userEntity.researchConsent)
                             put("is_quiet_hours_enabled", userEntity.isQuietHoursEnabled)
                             put("reminder_enabled", userEntity.reminderEnabled)
@@ -298,7 +391,7 @@ class SyncWorker @AssistedInject constructor(
                             put("journal_hour", userEntity.journalHour)
                             put("journal_minute", userEntity.journalMinute)
                             put("risk_alert_enabled", userEntity.riskAlertEnabled)
-                            put("streak_notification_enabled", userEntity.streakNotificationEnabled)
+
                             put("onboarding_completed", userEntity.onboardingCompleted)
                             put("is_active", userEntity.isActive)
                             put("updated_at", dateFormat.format(java.util.Date()))
@@ -312,103 +405,9 @@ class SyncWorker @AssistedInject constructor(
                 }
             }
 
-            if (unsyncedPhq9.isEmpty() && unsyncedPmq9.isEmpty() && unsyncedJournals.isEmpty() && unsyncedSleep.isEmpty() && unsyncedMedicines.isEmpty()) {
-                return@coroutineScope Result.success()
-            }
-
-            val phq9Syncs = unsyncedPhq9.map { entity ->
-                async {
-                    val domain = entity.toDomain()
-                    val data = mapOf(
-                        "user_id" to domain.userId,
-                        "submitted_at" to dateFormat.format(domain.submittedAt),
-                        "q1_score" to domain.scores.getOrElse(0) { 0 },
-                        "q2_score" to domain.scores.getOrElse(1) { 0 },
-                        "q3_score" to domain.scores.getOrElse(2) { 0 },
-                        "q4_score" to domain.scores.getOrElse(3) { 0 },
-                        "q5_score" to domain.scores.getOrElse(4) { 0 },
-                        "q6_score" to domain.scores.getOrElse(5) { 0 },
-                        "q7_score" to domain.scores.getOrElse(6) { 0 },
-                        "q8_score" to domain.scores.getOrElse(7) { 0 },
-                        "q9_score" to domain.scores.getOrElse(8) { 0 },
-                        "severity_level" to domain.severityLevel.name.lowercase()
-                    )
-                    supabaseClient.postgrest.from("phq9_submissions").insert(data)
-                    phq9Dao.markAsSynced(entity.id)
-                }
-            }
-
-            val pmq9Syncs = unsyncedPmq9.map { entity ->
-                async {
-                    val domain = entity.toDomain()
-                    val data = mapOf(
-                        "user_id" to domain.userId,
-                        "submitted_at" to dateFormat.format(domain.submittedAt),
-                        "q1_score" to domain.scores.getOrElse(0) { 0 },
-                        "q2_score" to domain.scores.getOrElse(1) { 0 },
-                        "q3_score" to domain.scores.getOrElse(2) { 0 },
-                        "q4_score" to domain.scores.getOrElse(3) { 0 },
-                        "q5_score" to domain.scores.getOrElse(4) { 0 },
-                        "q6_score" to domain.scores.getOrElse(5) { 0 },
-                        "q7_score" to domain.scores.getOrElse(6) { 0 },
-                        "q8_score" to domain.scores.getOrElse(7) { 0 },
-                        "q9_score" to domain.scores.getOrElse(8) { 0 },
-                        "severity_level" to domain.severityLevel.name.lowercase()
-                    )
-                    supabaseClient.postgrest.from("pmq9_submissions").insert(data)
-                    pmq9Dao.markAsSynced(entity.id)
-                }
-            }
-
-            val journalSyncs = unsyncedJournals.map { entity ->
-                async {
-                    val data = mapOf(
-                        "id" to entity.id,
-                        "user_id" to entity.userId,
-                        "content" to entity.content,
-                        "date" to dateFormat.format(entity.date)
-                    )
-                    supabaseClient.postgrest.from("journals").insert(data)
-                    journalDao.markAsSynced(entity.id)
-                }
-            }
-
-            val sleepSyncs = unsyncedSleep.map { entity ->
-                async {
-                    val data = mapOf(
-                        "id" to entity.id,
-                        "user_id" to entity.userId,
-                        "duration_hours" to entity.durationHours,
-                        "quality" to entity.quality,
-                        "note" to entity.note,
-                        "date" to dateFormat.format(entity.date)
-                    )
-                    supabaseClient.postgrest.from("sleep_records").insert(data)
-                    sleepDao.markAsSynced(entity.id)
-                }
-            }
-
-            val medicineSyncs = unsyncedMedicines.map { entity ->
-                async {
-                    val data = buildJsonObject {
-                        put("id", entity.id)
-                        put("user_id", entity.userId.takeIf { it.isNotBlank() } ?: currentUserId ?: "")
-                        put("name", entity.name)
-                        put("frequency", entity.frequency)
-                        put("days_of_week", entity.daysOfWeek)
-                        put("time_hour", entity.timeHour)
-                        put("time_minute", entity.timeMinute)
-                        put("is_active", entity.isActive)
-                    }
-                    supabaseClient.postgrest.from("medicines").insert(data)
-                    medicineDao.markAsSynced(entity.id)
-                }
-            }
-
-            (phq9Syncs + pmq9Syncs + journalSyncs + sleepSyncs + medicineSyncs).awaitAll()
-
             Result.success()
         } catch (e: Exception) {
+            e.printStackTrace()
             if (runAttemptCount < 3) Result.retry() else Result.failure()
         }
     }

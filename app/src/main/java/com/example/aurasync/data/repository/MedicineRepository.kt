@@ -6,5 +6,6 @@ import kotlinx.coroutines.flow.Flow
 interface MedicineRepository {
     fun getAllMedicines(): Flow<List<MedicineEntity>>
     suspend fun addMedicine(medicine: MedicineEntity)
+    suspend fun updateMedicine(medicine: MedicineEntity)
     suspend fun deleteMedicine(medicine: MedicineEntity)
 }

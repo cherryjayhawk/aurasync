@@ -3,17 +3,14 @@ package com.example.aurasync.di
 import com.example.aurasync.data.repository.MockClinicianRepository
 import com.example.aurasync.data.repository.MockNotificationRepository
 import com.example.aurasync.data.repository.MockSettingsRepository
-import com.example.aurasync.data.repository.MockStreakRepository
 import com.example.aurasync.data.repository.OfflineFirstJournalRepository
 import com.example.aurasync.data.repository.OfflineFirstPhq9Repository
 import com.example.aurasync.data.repository.OfflineFirstPmq9Repository
 import com.example.aurasync.data.repository.OfflineFirstSettingsRepository
 import com.example.aurasync.data.repository.OfflineFirstSleepRepository
-import com.example.aurasync.data.repository.OfflineFirstStreakRepository
 import com.example.aurasync.data.repository.Phq9Repository
 import com.example.aurasync.data.repository.Pmq9Repository
 import com.example.aurasync.data.repository.SettingsRepository
-import com.example.aurasync.data.repository.StreakRepository
 import com.example.aurasync.data.repository.NotificationRepository
 import com.example.aurasync.data.repository.ClinicianRepository
 import com.example.aurasync.data.repository.JournalRepository
@@ -42,11 +39,7 @@ abstract class RepositoryModule {
         offlineFirstPmq9Repository: OfflineFirstPmq9Repository
     ): Pmq9Repository
 
-    @Binds
-    @Singleton
-    abstract fun bindStreakRepository(
-        offlineFirstStreakRepository: OfflineFirstStreakRepository
-    ): StreakRepository
+
 
     @Binds
     @Singleton

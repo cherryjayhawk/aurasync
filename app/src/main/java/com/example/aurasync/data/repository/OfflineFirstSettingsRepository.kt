@@ -8,9 +8,13 @@ import java.util.Locale
 import javax.inject.Inject
 import javax.inject.Singleton
 
+import android.content.Context
+import dagger.hilt.android.qualifiers.ApplicationContext
+
 @OptIn(ExperimentalCoroutinesApi::class)
 @Singleton
 class OfflineFirstSettingsRepository @Inject constructor(
+    @ApplicationContext private val context: Context,
     private val userDao: UserDao,
     private val authRepository: AuthRepository
 ) : SettingsRepository {
@@ -40,28 +44,10 @@ class OfflineFirstSettingsRepository @Inject constructor(
         )}
     }
 
-    override fun getThemePreference(): Flow<String> = getSetting("system") { it.themePreference }
-
-    override suspend fun setThemePreference(theme: String) {
-        updateUser { it.copy(themePreference = theme) }
-    }
-
-    override fun getFontSizePreference(): Flow<String> = getSetting("medium") { it.fontSizePreference }
-
-    override suspend fun setFontSizePreference(size: String) {
-        updateUser { it.copy(fontSizePreference = size) }
-    }
-
-    override fun getLanguagePreference(): Flow<String> = getSetting("id") { it.preferredLanguage }
-
-    override suspend fun setLanguagePreference(lang: String) {
-        updateUser { it.copy(preferredLanguage = lang) }
-    }
 
     override fun getNotificationEnabled(type: String): Flow<Boolean> = when(type) {
         "reminder" -> getSetting(true) { it.reminderEnabled }
         "risk_alert" -> getSetting(true) { it.riskAlertEnabled }
-        "streak" -> getSetting(true) { it.streakNotificationEnabled }
         else -> flowOf(true)
     }
 
@@ -70,7 +56,6 @@ class OfflineFirstSettingsRepository @Inject constructor(
             when(type) {
                 "reminder" -> it.copy(reminderEnabled = enabled)
                 "risk_alert" -> it.copy(riskAlertEnabled = enabled)
-                "streak" -> it.copy(streakNotificationEnabled = enabled)
                 else -> it
             }
         }
@@ -112,6 +97,7 @@ class OfflineFirstSettingsRepository @Inject constructor(
         val userId = authRepository.getCurrentUser()?.id ?: return
         val user = userDao.getUserByIdSync(userId) ?: createDefaultUser(userId)
         userDao.insertUser(block(user))
+        com.example.aurasync.data.local.SyncWorker.startSync(context)
     }
 
     private fun createDefaultUser(userId: String): UserEntity {

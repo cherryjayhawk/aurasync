@@ -5,6 +5,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -25,7 +27,9 @@ fun JournalScreen(
     viewModel: JournalViewModel
 ) {
     val uiState by viewModel.uiState.collectAsState()
-    var showDialog by remember { mutableStateOf(false) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var showEditDialog by remember { mutableStateOf<Journal?>(null) }
+    var showDeleteDialog by remember { mutableStateOf<Journal?>(null) }
     var journalContent by remember { mutableStateOf("") }
     var isRefreshing by remember { mutableStateOf(false) }
     val context = LocalContext.current
@@ -36,7 +40,10 @@ fun JournalScreen(
             TopAppBar(title = { Text("Jurnal Harian") })
         },
         floatingActionButton = {
-            FloatingActionButton(onClick = { showDialog = true }) {
+            FloatingActionButton(onClick = { 
+                journalContent = ""
+                showAddDialog = true 
+            }) {
                 Icon(Icons.Default.Add, contentDescription = "Tambah Jurnal")
             }
         }
@@ -70,15 +77,22 @@ fun JournalScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(uiState.journals) { journal ->
-                        JournalItem(journal)
+                        JournalItem(
+                            journal = journal,
+                            onEdit = { 
+                                journalContent = journal.content
+                                showEditDialog = journal 
+                            },
+                            onDelete = { showDeleteDialog = journal }
+                        )
                     }
                 }
             }
         }
 
-        if (showDialog) {
+        if (showAddDialog) {
             AlertDialog(
-                onDismissRequest = { showDialog = false },
+                onDismissRequest = { showAddDialog = false },
                 title = { Text("Tulis Jurnal") },
                 text = {
                     OutlinedTextField(
@@ -92,15 +106,70 @@ fun JournalScreen(
                     Button(
                         onClick = {
                             viewModel.saveJournal(journalContent)
-                            journalContent = ""
-                            showDialog = false
+                            showAddDialog = false
                         }
                     ) {
                         Text("Simpan")
                     }
                 },
                 dismissButton = {
-                    TextButton(onClick = { showDialog = false }) {
+                    TextButton(onClick = { showAddDialog = false }) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
+        if (showEditDialog != null) {
+            AlertDialog(
+                onDismissRequest = { showEditDialog = null },
+                title = { Text("Edit Jurnal") },
+                text = {
+                    OutlinedTextField(
+                        value = journalContent,
+                        onValueChange = { journalContent = it },
+                        modifier = Modifier.fillMaxWidth().height(200.dp),
+                        placeholder = { Text("Apa yang Anda pikirkan hari ini?") }
+                    )
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showEditDialog?.let {
+                                viewModel.updateJournal(it.copy(content = journalContent))
+                            }
+                            showEditDialog = null
+                        }
+                    ) {
+                        Text("Simpan")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showEditDialog = null }) {
+                        Text("Batal")
+                    }
+                }
+            )
+        }
+
+        if (showDeleteDialog != null) {
+            AlertDialog(
+                onDismissRequest = { showDeleteDialog = null },
+                title = { Text("Hapus Jurnal") },
+                text = { Text("Apakah Anda yakin ingin menghapus jurnal ini?") },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            showDeleteDialog?.let { viewModel.deleteJournal(it) }
+                            showDeleteDialog = null
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        Text("Hapus")
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { showDeleteDialog = null }) {
                         Text("Batal")
                     }
                 }
@@ -110,16 +179,44 @@ fun JournalScreen(
 }
 
 @Composable
-fun JournalItem(journal: Journal) {
+fun JournalItem(
+    journal: Journal,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
     val dateFormat = remember { SimpleDateFormat("EEEE, dd MMMM yyyy HH:mm", Locale("id", "ID")) }
     
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = dateFormat.format(journal.date),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.primary
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = dateFormat.format(journal.date),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                Row {
+                    IconButton(onClick = onEdit) {
+                        Icon(
+                            Icons.Default.Edit,
+                            contentDescription = "Edit Jurnal",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    IconButton(onClick = onDelete) {
+                        Icon(
+                            Icons.Default.Delete,
+                            contentDescription = "Hapus Jurnal",
+                            modifier = Modifier.size(20.dp),
+                            tint = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = journal.content,

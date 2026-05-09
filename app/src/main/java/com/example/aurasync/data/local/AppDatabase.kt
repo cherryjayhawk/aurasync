@@ -11,13 +11,12 @@ import com.example.aurasync.data.local.entity.*
         Phq9Entity::class, 
         Pmq9Entity::class, 
         UserEntity::class, 
-        StreakEntity::class, 
         JournalEntity::class, 
         SleepEntity::class, 
         MedicineEntity::class,
         SystemReminderEntity::class
     ],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -25,7 +24,6 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun phq9Dao(): Phq9Dao
     abstract fun pmq9Dao(): Pmq9Dao
     abstract fun userDao(): UserDao
-    abstract fun streakDao(): StreakDao
     abstract fun journalDao(): JournalDao
     abstract fun sleepDao(): SleepDao
     abstract fun medicineDao(): MedicineDao

@@ -12,12 +12,9 @@ data class SettingsUiState(
     val isQuietHoursEnabled: Boolean = true,
     val quietHoursStart: Int = 22,
     val quietHoursEnd: Int = 7,
-    val theme: String = "system",
-    val fontSize: String = "medium",
-    val language: String = "id",
     val reminderEnabled: Boolean = true,
     val riskAlertEnabled: Boolean = true,
-    val streakEnabled: Boolean = true,
+
     val emergencyContactName: String = "",
     val emergencyContactPhone: String = "",
     val isOnboardingCompleted: Boolean = false,
@@ -36,12 +33,9 @@ class SettingsViewModel @Inject constructor(
         repository.isQuietHoursEnabled(),
         repository.getQuietHoursStart(),
         repository.getQuietHoursEnd(),
-        repository.getThemePreference(),
-        repository.getFontSizePreference(),
-        repository.getLanguagePreference(),
         repository.getNotificationEnabled("reminder"),
         repository.getNotificationEnabled("risk_alert"),
-        repository.getNotificationEnabled("streak"),
+
         repository.getEmergencyContactName(),
         repository.getEmergencyContactPhone(),
         repository.isOnboardingCompleted(),
@@ -53,18 +47,14 @@ class SettingsViewModel @Inject constructor(
             isQuietHoursEnabled = args[0] as Boolean,
             quietHoursStart = args[1] as Int,
             quietHoursEnd = args[2] as Int,
-            theme = args[3] as String,
-            fontSize = args[4] as String,
-            language = args[5] as String,
-            reminderEnabled = args[6] as Boolean,
-            riskAlertEnabled = args[7] as Boolean,
-            streakEnabled = args[8] as Boolean,
-            emergencyContactName = args[9] as String,
-            emergencyContactPhone = args[10] as String,
-            isOnboardingCompleted = args[11] as Boolean,
-            fullName = args[12] as String,
-            dateOfBirth = args[13] as String,
-            reminderTime = args[14] as String
+            reminderEnabled = args[3] as Boolean,
+            riskAlertEnabled = args[4] as Boolean,
+            emergencyContactName = args[5] as String,
+            emergencyContactPhone = args[6] as String,
+            isOnboardingCompleted = args[7] as Boolean,
+            fullName = args[8] as String,
+            dateOfBirth = args[9] as String,
+            reminderTime = args[10] as String
         )
     }.stateIn(
         scope = viewModelScope,
@@ -72,23 +62,18 @@ class SettingsViewModel @Inject constructor(
         initialValue = SettingsUiState()
     )
 
+    private val _saveSuccessMessage = MutableStateFlow<String?>(null)
+    val saveSuccessMessage: StateFlow<String?> = _saveSuccessMessage.asStateFlow()
+
+    fun dismissSuccessMessage() {
+        _saveSuccessMessage.value = null
+    }
+
     fun toggleQuietHours(enabled: Boolean) {
         viewModelScope.launch {
             val state = uiState.value
             repository.setQuietHours(enabled, state.quietHoursStart, state.quietHoursEnd)
         }
-    }
-
-    fun setTheme(theme: String) {
-        viewModelScope.launch { repository.setThemePreference(theme) }
-    }
-
-    fun setFontSize(size: String) {
-        viewModelScope.launch { repository.setFontSizePreference(size) }
-    }
-
-    fun setLanguage(lang: String) {
-        viewModelScope.launch { repository.setLanguagePreference(lang) }
     }
 
     fun toggleNotification(type: String, enabled: Boolean) {
@@ -108,7 +93,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateEmergencyContact(name: String, phone: String) {
-        viewModelScope.launch { repository.updateEmergencyContact(name, phone) }
+        viewModelScope.launch { 
+            repository.updateEmergencyContact(name, phone) 
+            _saveSuccessMessage.value = "Kontak Darurat berhasil disimpan."
+        }
     }
 
     fun completeOnboarding() {
@@ -116,7 +104,10 @@ class SettingsViewModel @Inject constructor(
     }
 
     fun updateProfile(fullName: String, dateOfBirth: String) {
-        viewModelScope.launch { repository.updateProfile(fullName, dateOfBirth) }
+        viewModelScope.launch { 
+            repository.updateProfile(fullName, dateOfBirth) 
+            _saveSuccessMessage.value = "Profil Pengguna berhasil disimpan."
+        }
     }
 
     fun deactivateAccount(onComplete: () -> Unit) {

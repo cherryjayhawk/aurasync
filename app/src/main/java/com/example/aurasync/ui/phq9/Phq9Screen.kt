@@ -27,7 +27,7 @@ import com.example.aurasync.data.repository.AuthRepository
 import com.example.aurasync.data.repository.MockNotificationRepository
 import com.example.aurasync.data.repository.MockPhq9Repository
 import com.example.aurasync.data.repository.MockSettingsRepository
-import com.example.aurasync.data.repository.MockStreakRepository
+
 import com.example.aurasync.notifications.NotificationHelper
 import com.example.aurasync.ui.theme.AurasyncTheme
 import io.github.jan.supabase.createSupabaseClient
@@ -239,7 +239,7 @@ fun Phq9ScreenPreview() {
         Phq9Screen(
             viewModel = Phq9ViewModel(
                 repository = MockPhq9Repository(),
-                streakRepository = MockStreakRepository(),
+
                 notificationHelper = NotificationHelper(
                     context,
                     MockSettingsRepository(),

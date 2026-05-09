@@ -12,13 +12,10 @@ class MockSettingsRepository @Inject constructor() : SettingsRepository {
     private val _isQuietHoursEnabled = MutableStateFlow(true)
     private val _quietHoursStart = MutableStateFlow(22)
     private val _quietHoursEnd = MutableStateFlow(7)
-    private val _theme = MutableStateFlow("system")
-    private val _fontSize = MutableStateFlow("medium")
-    private val _language = MutableStateFlow("id")
+
     private val _notifications = MutableStateFlow(mapOf(
         "reminder" to true,
         "risk_alert" to true,
-        "streak" to true,
         "system" to true
     ))
     private val _emergencyContactName = MutableStateFlow("")
@@ -34,14 +31,7 @@ class MockSettingsRepository @Inject constructor() : SettingsRepository {
         _quietHoursEnd.value = end
     }
 
-    override fun getThemePreference(): Flow<String> = _theme.asStateFlow()
-    override suspend fun setThemePreference(theme: String) { _theme.value = theme }
 
-    override fun getFontSizePreference(): Flow<String> = _fontSize.asStateFlow()
-    override suspend fun setFontSizePreference(size: String) { _fontSize.value = size }
-
-    override fun getLanguagePreference(): Flow<String> = _language.asStateFlow()
-    override suspend fun setLanguagePreference(lang: String) { _language.value = lang }
 
     override fun getNotificationEnabled(type: String): Flow<Boolean> = 
         _notifications.asStateFlow().map { it[type] ?: true }

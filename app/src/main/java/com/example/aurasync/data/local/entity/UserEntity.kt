@@ -12,12 +12,9 @@ data class UserEntity(
     val role: String = "patient",
     val emergencyContactName: String? = null,
     val emergencyContactPhone: String? = null,
-    val preferredLanguage: String = "id",
     val reminderTime: String = "08:00:00",
     val doNotDisturbStart: String = "22:00:00",
     val doNotDisturbEnd: String = "07:00:00",
-    val themePreference: String = "system",
-    val fontSizePreference: String = "medium",
     val researchConsent: Boolean = false,
     val isQuietHoursEnabled: Boolean = true,
     val reminderEnabled: Boolean = true,
@@ -42,7 +39,6 @@ data class UserEntity(
     val journalMinute: Int = 0,
 
     val riskAlertEnabled: Boolean = true,
-    val streakNotificationEnabled: Boolean = true,
     val onboardingCompleted: Boolean = false,
     val isActive: Boolean = true,
     val lastSyncAt: Long? = null

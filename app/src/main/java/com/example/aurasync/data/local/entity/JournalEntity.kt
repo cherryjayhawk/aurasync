@@ -10,5 +10,6 @@ data class JournalEntity(
     val userId: String,
     val content: String,
     val date: Date,
-    val isSynced: Boolean = false
+    val isSynced: Boolean = false,
+    val isActive: Boolean = true
 )

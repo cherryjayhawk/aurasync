@@ -38,6 +38,20 @@ class MedicineViewModel @Inject constructor(
         }
     }
 
+    fun updateMedicine(medicine: MedicineEntity, name: String, frequency: String, daysOfWeek: String, hour: Int, minute: Int) {
+        viewModelScope.launch {
+            val updated = medicine.copy(
+                name = name,
+                frequency = frequency,
+                daysOfWeek = daysOfWeek,
+                timeHour = hour,
+                timeMinute = minute
+            )
+            repository.updateMedicine(updated)
+            scheduler.schedule(updated)
+        }
+    }
+
     fun deleteMedicine(medicine: MedicineEntity) {
         viewModelScope.launch {
             repository.deleteMedicine(medicine)

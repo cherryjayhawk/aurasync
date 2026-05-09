@@ -135,30 +135,7 @@ fun SettingsScreen(
                 }
             }
 
-            // F-SETTINGS-02, 03, 04: Appearance & Language
-            SettingsSection(title = "Tampilan & Bahasa", icon = Icons.Default.Palette) {
-                Text("Tema", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Light", "Dark", "System").forEach { theme ->
-                        FilterChip(
-                            selected = uiState.theme.lowercase() == theme.lowercase(),
-                            onClick = { viewModel.setTheme(theme.lowercase()) },
-                            label = { Text(theme) }
-                        )
-                    }
-                }
 
-                Text("Bahasa", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Indonesia" to "id", "English" to "en").forEach { (name, code) ->
-                        FilterChip(
-                            selected = uiState.language == code,
-                            onClick = { viewModel.setLanguage(code) },
-                            label = { Text(name) }
-                        )
-                    }
-                }
-            }
 
             // F-SETTINGS-05, 06: Data & Privacy
             SettingsSection(title = "Data & Privasi", icon = Icons.Default.Security) {
@@ -199,6 +176,20 @@ fun SettingsScreen(
                 Text("Keluar (Logout)")
             }
         }
+    }
+
+    val saveSuccessMessage by viewModel.saveSuccessMessage.collectAsState()
+    if (saveSuccessMessage != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissSuccessMessage() },
+            title = { Text("Berhasil") },
+            text = { Text(saveSuccessMessage!!) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.dismissSuccessMessage() }) {
+                    Text("OK")
+                }
+            }
+        )
     }
 }
 

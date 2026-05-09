@@ -50,4 +50,32 @@ class JournalViewModel @Inject constructor(
                 }
         }
     }
+
+    fun updateJournal(journal: Journal) {
+        if (journal.content.isBlank()) return
+        
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            repository.updateJournal(journal)
+                .onSuccess {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message) }
+                }
+        }
+    }
+
+    fun deleteJournal(journal: Journal) {
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            repository.deleteJournal(journal)
+                .onSuccess {
+                    _uiState.update { it.copy(isLoading = false) }
+                }
+                .onFailure { e ->
+                    _uiState.update { it.copy(isLoading = false, errorMessage = e.message) }
+                }
+        }
+    }
 }
